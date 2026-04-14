@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlightPulse — U.S. Domestic Flight Delay Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #f97316;
+    --accent2: #3b82f6;
+    --accent3: #10b981;
+    --accent4: #f59e0b;
+    --danger: #ef4444;
+    --text: #f1f5f9;
+    --muted: #64748b;
+    --dim: #94a3b8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(135deg, #0a0e1a 0%, #0f172a 50%, #0a1628 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 2rem 3rem;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, rgba(249,115,22,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .header-inner {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .brand-icon {
+    width: 48px; height: 48px;
+    background: var(--accent);
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem;
+  }
+  .brand-text h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.8rem;
+    letter-spacing: 3px;
+    line-height: 1;
+    color: var(--text);
+  }
+  .brand-text p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .header-meta {
+    text-align: right;
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+  .header-meta span { color: var(--dim); }
+
+  /* NAV TABS */
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 3rem;
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 1rem 1.5rem;
+    font-size: 0.8rem;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+    font-family: 'DM Mono', monospace;
+  }
+  .tab:hover { color: var(--dim); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* MAIN */
+  main { padding: 2.5rem 3rem; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* SECTION HEADER */
+  .section-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 2px;
+    color: var(--text);
+    line-height: 1;
+  }
+  .section-subtitle {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+    letter-spacing: 0.5px;
+  }
+  .kpi-badge {
+    background: var(--accent);
+    color: white;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* SCORECARDS */
+  .scorecard-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .scorecard {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.4rem 1.6rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .scorecard:hover { border-color: var(--accent); }
+  .scorecard::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .scorecard.orange::before { background: var(--accent); }
+  .scorecard.blue::before { background: var(--accent2); }
+  .scorecard.green::before { background: var(--accent3); }
+  .scorecard.yellow::before { background: var(--accent4); }
+  .scorecard.red::before { background: var(--danger); }
+  .sc-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 0.5rem;
+  }
+  .sc-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.4rem;
+    letter-spacing: 1px;
+    line-height: 1;
+    color: var(--text);
+  }
+  .sc-sub {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 0.3rem;
+  }
+  .sc-name {
+    font-size: 0.85rem;
+    color: var(--dim);
+    margin-top: 0.2rem;
+    font-weight: 500;
+  }
+
+  /* CHART GRID */
+  .chart-grid {
+    display: grid;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .chart-grid-2 { grid-template-columns: 1fr 1fr; }
+  .chart-grid-3 { grid-template-columns: 2fr 1fr; }
+  .chart-grid-full { grid-template-columns: 1fr; }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    position: relative;
+  }
+  .chart-card-title {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 1.2rem;
+  }
+  .chart-card-title span {
+    color: var(--accent);
+    margin-right: 0.5rem;
+  }
+  .chart-wrap { position: relative; }
+
+  /* TABLE */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  .data-table th {
+    text-align: left;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 0.7rem 0.8rem;
+    border-bottom: 1px solid rgba(30,45,69,0.5);
+    color: var(--dim);
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(249,115,22,0.04); color: var(--text); }
+  .rank { color: var(--muted); font-family: 'DM Mono', monospace; font-size: 0.7rem; }
+  .airline-name { color: var(--text); font-weight: 500; }
+  .delay-val { font-family: 'DM Mono', monospace; color: var(--accent); }
+  .delay-val.good { color: var(--accent3); }
+  .pct-bar-wrap { display: flex; align-items: center; gap: 0.5rem; }
+  .pct-bar { height: 4px; border-radius: 2px; background: var(--accent); min-width: 2px; }
+  .pct-text { font-family: 'DM Mono', monospace; font-size: 0.75rem; color: var(--dim); }
+
+  /* WEATHER CARDS */
+  .weather-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .weather-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.2rem;
+    text-align: center;
+  }
+  .weather-icon { font-size: 2rem; margin-bottom: 0.5rem; }
+  .weather-cat { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-family: 'DM Mono', monospace; }
+  .weather-delay { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; letter-spacing: 1px; margin: 0.3rem 0; }
+  .weather-flights { font-size: 0.72rem; color: var(--muted); }
+
+  /* FOOTER */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 1.5rem 3rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  @media (max-width: 768px) {
+    header, main, nav, footer { padding-left: 1.2rem; padding-right: 1.2rem; }
+    .chart-grid-2, .chart-grid-3 { grid-template-columns: 1fr; }
+    .weather-grid { grid-template-columns: repeat(2,1fr); }
+    .scorecard-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon">✈</div>
+      <div class="brand-text">
+        <h1>FlightPulse</h1>
+        <p>U.S. Domestic Flight Delay Analysis · January 2024</p>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div>IE 6750 · Data Warehousing and Integration</div>
+      <div>Group 4: <span>Khoa Tran, Nidhi Mallikarjun</span></div>
+      <div>Sources: <span>BTS · OpenFlights · NOAA CDO API</span></div>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <div class="tab active" onclick="showPage('kpi1',this)">KPI 1 — Airline Delays</div>
+  <div class="tab" onclick="showPage('kpi2',this)">KPI 2 — Delay Causes</div>
+  <div class="tab" onclick="showPage('kpi3',this)">KPI 3 — Airport Delays</div>
+  <div class="tab" onclick="showPage('kpi4',this)">KPI 4 — Weather Impact</div>
+  <div class="tab" onclick="showPage('kpi5',this)">KPI 5 — Routes</div>
+</nav>
+
+<main>
+
+<!-- ========== KPI 1 ========== -->
+<div class="page active" id="kpi1">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Airline Delay Performance</div>
+      <div class="section-subtitle">Worst performing airlines by average departure delay</div>
+    </div>
+    <div class="kpi-badge">KPI 01</div>
+  </div>
+
+  <div class="scorecard-row">
+    <div class="scorecard orange">
+      <div class="sc-label">Total Flights</div>
+      <div class="sc-value">293K</div>
+      <div class="sc-sub">January 2024</div>
+    </div>
+    <div class="scorecard orange">
+      <div class="sc-label">Avg Dep Delay</div>
+      <div class="sc-value">17.86</div>
+      <div class="sc-sub">minutes across all airlines</div>
+    </div>
+    <div class="scorecard red">
+      <div class="sc-label">Worst Airline</div>
+      <div class="sc-value">22.7<span style="font-size:1rem"> min</span></div>
+      <div class="sc-name">American Airlines</div>
+    </div>
+    <div class="scorecard green">
+      <div class="sc-label">Best Airline</div>
+      <div class="sc-value">15.24<span style="font-size:1rem"> min</span></div>
+      <div class="sc-name">American Eagle Airlines</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-3">
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Departure Delay Ranking — All Airlines</div>
+      <div class="chart-wrap" style="height:320px">
+        <canvas id="kpi1Bar"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Cancellation Rate %</div>
+      <div class="chart-wrap" style="height:320px">
+        <canvas id="kpi1Cancel"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Departure vs Arrival Delay Scatter</div>
+      <div class="chart-wrap" style="height:260px">
+        <canvas id="kpi1Scatter"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Full Rankings Table</div>
+      <table class="data-table">
+        <thead>
+          <tr><th>#</th><th>Airline</th><th>Dep Delay</th><th>Arr Delay</th><th>Cancel %</th></tr>
+        </thead>
+        <tbody id="kpi1Table"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ========== KPI 2 ========== -->
+<div class="page" id="kpi2">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Carrier vs Weather Delay Breakdown</div>
+      <div class="section-subtitle">How much delay is attributable to the carrier vs external factors</div>
+    </div>
+    <div class="kpi-badge">KPI 02</div>
+  </div>
+
+  <div class="scorecard-row">
+    <div class="scorecard orange">
+      <div class="sc-label">Highest Carrier %</div>
+      <div class="sc-value">74.3%</div>
+      <div class="sc-name">Hawaiian Airlines</div>
+    </div>
+    <div class="scorecard blue">
+      <div class="sc-label">Highest Weather %</div>
+      <div class="sc-value">27.9%</div>
+      <div class="sc-name">SkyWest</div>
+    </div>
+    <div class="scorecard yellow">
+      <div class="sc-label">Highest Total Delay</div>
+      <div class="sc-value">18.62</div>
+      <div class="sc-name">SkyWest · 57.4% carrier</div>
+    </div>
+    <div class="scorecard green">
+      <div class="sc-label">Lowest Total Delay</div>
+      <div class="sc-value">5.99</div>
+      <div class="sc-name">Southwest Airlines</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Stacked Delay Breakdown by Airline</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="kpi2Stacked"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Carrier % vs Weather % per Airline</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="kpi2Bubble"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-title"><span>▸</span>Delay Attribution Table</div>
+    <table class="data-table">
+      <thead>
+        <tr><th>#</th><th>Airline</th><th>Carrier Delay</th><th>Weather Delay</th><th>NAS Delay</th><th>Total</th><th>Carrier %</th><th>Weather %</th></tr>
+      </thead>
+      <tbody id="kpi2Table"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ========== KPI 3 ========== -->
+<div class="page" id="kpi3">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Worst Origin Airports</div>
+      <div class="section-subtitle">Airports with highest average departure delays</div>
+    </div>
+    <div class="kpi-badge">KPI 03</div>
+  </div>
+
+  <div class="scorecard-row">
+    <div class="scorecard red">
+      <div class="sc-label">Worst Airport</div>
+      <div class="sc-value">79.96</div>
+      <div class="sc-name">ELM · Elmira/Corning, NY</div>
+    </div>
+    <div class="scorecard orange">
+      <div class="sc-label">2nd Worst</div>
+      <div class="sc-value">57.82</div>
+      <div class="sc-name">CIU · Sault Ste. Marie, MI</div>
+    </div>
+    <div class="scorecard yellow">
+      <div class="sc-label">3rd Worst</div>
+      <div class="sc-value">52.67</div>
+      <div class="sc-name">IMT · Iron Mountain, MI</div>
+    </div>
+    <div class="scorecard blue">
+      <div class="sc-label">Airports Analyzed</div>
+      <div class="sc-value">10</div>
+      <div class="sc-sub">Top 10 worst performers</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Top 10 Worst Airports — Avg Departure Delay</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="kpi3Bar"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Departure Delay vs Weather Delay by Airport</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="kpi3Scatter"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-title"><span>▸</span>Airport Delay Rankings Table</div>
+    <table class="data-table">
+      <thead>
+        <tr><th>#</th><th>Code</th><th>City</th><th>Flights</th><th>Dep Delay</th><th>Weather Delay</th><th>Cancel %</th></tr>
+      </thead>
+      <tbody id="kpi3Table"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ========== KPI 4 ========== -->
+<div class="page" id="kpi4">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Weather Impact on Delays</div>
+      <div class="section-subtitle">How weather conditions drive departure and arrival delays</div>
+    </div>
+    <div class="kpi-badge">KPI 04</div>
+  </div>
+
+  <div class="weather-grid">
+    <div class="weather-card" style="border-color:#60a5fa33">
+      <div class="weather-icon">❄️</div>
+      <div class="weather-cat">Snow</div>
+      <div class="weather-delay" style="color:#60a5fa">34.59 min</div>
+      <div class="weather-flights">64,537 flights</div>
+    </div>
+    <div class="weather-card" style="border-color:#818cf833">
+      <div class="weather-icon">🌧️</div>
+      <div class="weather-cat">Heavy Rain</div>
+      <div class="weather-delay" style="color:#818cf8">18.76 min</div>
+      <div class="weather-flights">100,980 flights</div>
+    </div>
+    <div class="weather-card" style="border-color:#34d39933">
+      <div class="weather-icon">🌦️</div>
+      <div class="weather-cat">Light Rain</div>
+      <div class="weather-delay" style="color:#34d399">12.03 min</div>
+      <div class="weather-flights">102,753 flights</div>
+    </div>
+    <div class="weather-card" style="border-color:#fbbf2433">
+      <div class="weather-icon">☀️</div>
+      <div class="weather-cat">Clear</div>
+      <div class="weather-delay" style="color:#fbbf24">11.26 min</div>
+      <div class="weather-flights">259,143 flights</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Departure & Arrival Delay by Weather</div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="kpi4Bar"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Flight Volume by Weather Category</div>
+      <div class="chart-wrap" style="height:280px">
+        <canvas id="kpi4Donut"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-title"><span>▸</span>Weather vs Delay Summary</div>
+    <table class="data-table">
+      <thead>
+        <tr><th>Weather</th><th>Flights</th><th>Dep Delay (min)</th><th>Arr Delay (min)</th><th>Weather Delay (min)</th><th>Avg Precip (mm)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Snow</td><td>64,537</td><td class="delay-val">34.59</td><td class="delay-val">33.69</td><td class="delay-val">4.88</td><td>4.78</td></tr>
+        <tr><td>Heavy Rain</td><td>100,980</td><td class="delay-val">18.76</td><td class="delay-val">14.56</td><td class="delay-val">2.18</td><td>16.63</td></tr>
+        <tr><td>Light Rain</td><td>102,753</td><td class="delay-val">12.03</td><td class="delay-val">5.76</td><td class="delay-val">1.78</td><td>1.95</td></tr>
+        <tr><td>Clear</td><td>259,143</td><td class="delay-val">11.26</td><td class="delay-val">4.75</td><td class="delay-val">1.01</td><td>0.0</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ========== KPI 5 ========== -->
+<div class="page" id="kpi5">
+  <div class="section-header">
+    <div>
+      <div class="section-title">Best & Worst Routes</div>
+      <div class="section-subtitle">Routes consistently performing well or poorly</div>
+    </div>
+    <div class="kpi-badge">KPI 05</div>
+  </div>
+
+  <div class="scorecard-row">
+    <div class="scorecard green">
+      <div class="sc-label">Best Route</div>
+      <div class="sc-value">-13.39</div>
+      <div class="sc-name">SPN → GUM (early!)</div>
+    </div>
+    <div class="scorecard red">
+      <div class="sc-label">Note on Negatives</div>
+      <div class="sc-value" style="font-size:1.4rem">Early</div>
+      <div class="sc-sub">Negative = arrived/departed early</div>
+    </div>
+    <div class="scorecard blue">
+      <div class="sc-label">Routes Analyzed</div>
+      <div class="sc-value">10</div>
+      <div class="sc-sub">Top best performers</div>
+    </div>
+    <div class="scorecard yellow">
+      <div class="sc-label">Avg Weather Delay</div>
+      <div class="sc-value">0.0</div>
+      <div class="sc-sub">All top routes — no weather impact</div>
+    </div>
+  </div>
+
+  <div class="chart-grid chart-grid-2">
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Best Routes — Avg Departure Delay (min)</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="kpi5Best"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title"><span>▸</span>Departure vs Arrival Delay by Route</div>
+      <div class="chart-wrap" style="height:300px">
+        <canvas id="kpi5Scatter"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-title"><span>▸</span>Best Routes Full Table</div>
+    <table class="data-table">
+      <thead>
+        <tr><th>#</th><th>Route</th><th>Flights</th><th>Dep Delay</th><th>Arr Delay</th><th>Weather Delay</th></tr>
+      </thead>
+      <tbody id="kpi5Table"></tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<footer>
+  <div>FlightPulse · IE 6750 · Group 4: Khoa Tran, Nidhi Mallikarjun · Milestone 6</div>
+  <div>Data: BTS On-Time Performance · NOAA CDO · OpenFlights · Jan 2024</div>
+  <div>Pipeline: Python → S3 → AWS Glue → Athena → Step Functions</div>
+</footer>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+const kpi1Data = [
+  {name:"American Airlines",flights:76198,dep:22.7,arr:19.17,cancel:0.13},
+  {name:"SkyWest",flights:54476,dep:19.8,arr:15.2,cancel:0.08},
+  {name:"JetBlue Airways",flights:19259,dep:19.15,arr:13.52,cancel:0.07},
+  {name:"Frontier Airlines",flights:14087,dep:18.85,arr:14.72,cancel:0.13},
+  {name:"Comair",flights:15624,dep:18.77,arr:14.99,cancel:0.27},
+  {name:"Pinnacle Airlines",flights:16301,dep:17.06,arr:10.56,cancel:0.21},
+  {name:"United Airlines",flights:54190,dep:15.91,arr:8.86,cancel:0.09},
+  {name:"Alaska Airlines",flights:14678,dep:15.75,arr:10.38,cancel:0.15},
+  {name:"Allegiant Air",flights:8407,dep:15.41,arr:10.53,cancel:0.05},
+  {name:"American Eagle Airlines",flights:19871,dep:15.24,arr:13.35,cancel:0.27}
+];
+
+const kpi2Data = [
+  {name:"Hawaiian Airlines",carrier:5.33,weather:1.09,nas:0.75,total:7.17,cpct:74.3,wpct:15.2},
+  {name:"JetBlue Airways",carrier:9.03,weather:0.81,nas:4.49,total:14.33,cpct:63.0,wpct:5.7},
+  {name:"American Airlines",carrier:8.01,weather:1.96,nas:3.72,total:13.69,cpct:58.5,wpct:14.3},
+  {name:"SkyWest",carrier:10.68,weather:5.2,nas:2.74,total:18.62,cpct:57.4,wpct:27.9},
+  {name:"Southwest Airlines",carrier:3.39,weather:0.28,nas:2.32,total:5.99,cpct:56.6,wpct:4.7},
+  {name:"Delta Air Lines",carrier:5.73,weather:1.75,nas:2.67,total:10.15,cpct:56.5,wpct:17.2},
+  {name:"Frontier Airlines",carrier:6.23,weather:0.95,nas:4.03,total:11.21,cpct:55.6,wpct:8.5},
+  {name:"Alaska Airlines",carrier:4.91,weather:1.01,nas:2.94,total:8.86,cpct:55.4,wpct:11.4},
+  {name:"United Airlines",carrier:5.23,weather:1.79,nas:3.23,total:10.25,cpct:51.0,wpct:17.5},
+  {name:"Comair",carrier:6.45,weather:3.14,nas:3.27,total:12.86,cpct:50.2,wpct:24.4}
+];
+
+const kpi3Data = [
+  {code:"ELM",city:"Elmira/Corning, NY",flights:75,dep:79.96,weather:11.63,cancel:0.0},
+  {code:"CIU",city:"Sault Ste. Marie, MI",flights:55,dep:57.82,weather:9.56,cancel:0.0},
+  {code:"IMT",city:"Iron Mountain, MI",flights:60,dep:52.67,weather:21.67,cancel:0.0},
+  {code:"CID",city:"Cedar Rapids, IA",flights:525,dep:47.96,weather:13.81,cancel:0.38},
+  {code:"DEC",city:"Decatur, IL",flights:70,dep:47.74,weather:0.0,cancel:0.0},
+  {code:"AVP",city:"Scranton, PA",flights:125,dep:46.95,weather:12.63,cancel:0.0},
+  {code:"MOT",city:"Minot, ND",flights:173,dep:46.87,weather:13.06,cancel:0.0},
+  {code:"RDM",city:"Bend/Redmond, OR",flights:443,dep:46.16,weather:26.29,cancel:0.0},
+  {code:"TVC",city:"Traverse City, MI",flights:192,dep:45.71,weather:5.25,cancel:0.0},
+  {code:"FSM",city:"Fort Smith, AR",flights:82,dep:42.96,weather:9.32,cancel:0.0}
+];
+
+const kpi5Data = [
+  {route:"SPN → GUM",flights:31,dep:-13.39,arr:-18.97,weather:0.0},
+  {route:"GUM → SPN",flights:31,dep:-9.42,arr:-13.0,weather:0.0},
+  {route:"OGG → ORD",flights:23,dep:-8.22,arr:-19.39,weather:0.0},
+  {route:"DVL → DEN",flights:26,dep:-7.65,arr:-18.12,weather:0.0},
+  {route:"JMS → DVL",flights:27,dep:-7.52,arr:-11.85,weather:0.0},
+  {route:"PWM → ORD",flights:29,dep:-7.45,arr:-17.55,weather:0.0},
+  {route:"AZA → FSD",flights:30,dep:-7.33,arr:-11.27,weather:0.0},
+  {route:"BOI → GEG",flights:25,dep:-6.48,arr:-2.21,weather:0.0},
+  {route:"VPS → MSP",flights:22,dep:-6.41,arr:-17.73,weather:0.0},
+  {route:"SAV → IAD",flights:33,dep:-6.24,arr:-10.33,weather:0.0}
+];
+
+// ─── CHART DEFAULTS ──────────────────────────────────────────────────────────
+Chart.defaults.color = '#64748b';
+Chart.defaults.borderColor = '#1e2d45';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+function shortName(n) {
+  const map = {
+    "American Airlines":"American","SkyWest":"SkyWest","JetBlue Airways":"JetBlue",
+    "Frontier Airlines":"Frontier","Comair":"Comair","Pinnacle Airlines":"Pinnacle",
+    "United Airlines":"United","Alaska Airlines":"Alaska","Allegiant Air":"Allegiant",
+    "American Eagle Airlines":"Am. Eagle","Hawaiian Airlines":"Hawaiian",
+    "Southwest Airlines":"Southwest","Delta Air Lines":"Delta"
+  };
+  return map[n] || n;
+}
+
+// ─── KPI 1 CHARTS ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('kpi1Bar'), {
+  type: 'bar',
+  data: {
+    labels: kpi1Data.map(d => shortName(d.name)),
+    datasets: [{
+      label: 'Avg Dep Delay (min)',
+      data: kpi1Data.map(d => d.dep),
+      backgroundColor: kpi1Data.map(d => d.dep > 19 ? '#ef4444cc' : d.dep > 17 ? '#f97316cc' : '#3b82f6cc'),
+      borderRadius: 4, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+      y: { grid: { color: '#1e2d45' }, ticks: { callback: v => v + ' min' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('kpi1Cancel'), {
+  type: 'bar',
+  data: {
+    labels: kpi1Data.sort((a,b) => b.cancel - a.cancel).map(d => shortName(d.name)),
+    datasets: [{
+      label: 'Cancellation %',
+      data: kpi1Data.map(d => (d.cancel * 100).toFixed(1)),
+      backgroundColor: '#f59e0bcc',
+      borderRadius: 4, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+      y: { grid: { color: '#1e2d45' }, ticks: { callback: v => v + '%' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('kpi1Scatter'), {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: 'Airlines',
+      data: kpi1Data.map(d => ({ x: d.arr, y: d.dep, label: shortName(d.name) })),
+      backgroundColor: '#f97316aa',
+      pointRadius: 7, pointHoverRadius: 9
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => `${ctx.raw.label}: dep ${ctx.raw.y} / arr ${ctx.raw.x}` } }
+    },
+    scales: {
+      x: { grid: { color: '#1e2d45' }, title: { display: true, text: 'Avg Arr Delay (min)', color: '#64748b' } },
+      y: { grid: { color: '#1e2d45' }, title: { display: true, text: 'Avg Dep Delay (min)', color: '#64748b' } }
+    }
+  }
+});
+
+// Table KPI1
+const t1 = document.getElementById('kpi1Table');
+kpi1Data.forEach((d,i) => {
+  t1.innerHTML += `<tr>
+    <td class="rank">${i+1}</td>
+    <td class="airline-name">${d.name}</td>
+    <td class="delay-val">${d.dep}</td>
+    <td class="delay-val">${d.arr}</td>
+    <td>${(d.cancel*100).toFixed(1)}%</td>
+  </tr>`;
+});
+
+// ─── KPI 2 CHARTS ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('kpi2Stacked'), {
+  type: 'bar',
+  data: {
+    labels: kpi2Data.map(d => shortName(d.name)),
+    datasets: [
+      { label: 'Carrier', data: kpi2Data.map(d => d.carrier), backgroundColor: '#f97316cc', borderRadius: 0 },
+      { label: 'Weather', data: kpi2Data.map(d => d.weather), backgroundColor: '#3b82f6cc', borderRadius: 0 },
+      { label: 'NAS', data: kpi2Data.map(d => d.nas), backgroundColor: '#10b981cc', borderRadius: 0 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 12 } } },
+    scales: {
+      x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+      y: { stacked: true, grid: { color: '#1e2d45' }, ticks: { callback: v => v + ' min' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('kpi2Bubble'), {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: 'Airlines',
+      data: kpi2Data.map(d => ({ x: d.cpct, y: d.wpct, label: shortName(d.name) })),
+      backgroundColor: '#f97316aa',
+      pointRadius: 8, pointHoverRadius: 10
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => `${ctx.raw.label}: carrier ${ctx.raw.x}% / weather ${ctx.raw.y}%` } }
+    },
+    scales: {
+      x: { grid: { color: '#1e2d45' }, title: { display: true, text: 'Carrier Delay %', color: '#64748b' } },
+      y: { grid: { color: '#1e2d45' }, title: { display: true, text: 'Weather Delay %', color: '#64748b' } }
+    }
+  }
+});
+
+const t2 = document.getElementById('kpi2Table');
+kpi2Data.forEach((d,i) => {
+  t2.innerHTML += `<tr>
+    <td class="rank">${i+1}</td>
+    <td class="airline-name">${d.name}</td>
+    <td>${d.carrier}</td><td>${d.weather}</td><td>${d.nas}</td>
+    <td class="delay-val">${d.total}</td>
+    <td><div class="pct-bar-wrap"><div class="pct-bar" style="width:${d.cpct*0.8}px"></div><span class="pct-text">${d.cpct}%</span></div></td>
+    <td><div class="pct-bar-wrap"><div class="pct-bar" style="width:${d.wpct*1.5}px;background:#3b82f6"></div><span class="pct-text">${d.wpct}%</span></div></td>
+  </tr>`;
+});
+
+// ─── KPI 3 CHARTS ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('kpi3Bar'), {
+  type: 'bar',
+  data: {
+    labels: kpi3Data.map(d => d.code),
+    datasets: [{
+      label: 'Avg Dep Delay (min)',
+      data: kpi3Data.map(d => d.dep),
+      backgroundColor: kpi3Data.map(d => d.dep > 60 ? '#ef4444cc' : d.dep > 45 ? '#f97316cc' : '#f59e0bcc'),
+      borderRadius: 4, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => `${kpi3Data[ctx.dataIndex].city}: ${ctx.raw} min` } }
+    },
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: '#1e2d45' }, ticks: { callback: v => v + ' min' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('kpi3Scatter'), {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: 'Airports',
+      data: kpi3Data.map(d => ({ x: d.weather, y: d.dep, label: d.code })),
+      backgroundColor: '#3b82f6aa',
+      pointRadius: 7, pointHoverRadius: 9
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => `${ctx.raw.label}: dep ${ctx.raw.y} / weather ${ctx.raw.x}` } }
+    },
+    scales: {
+      x: { grid: { color: '#1e2d45' }, title: { display: true, text: 'Weather Delay (min)', color: '#64748b' } },
+      y: { grid: { color: '#1e2d45' }, title: { display: true, text: 'Dep Delay (min)', color: '#64748b' } }
+    }
+  }
+});
+
+const t3 = document.getElementById('kpi3Table');
+kpi3Data.forEach((d,i) => {
+  t3.innerHTML += `<tr>
+    <td class="rank">${i+1}</td>
+    <td class="delay-val">${d.code}</td>
+    <td class="airline-name">${d.city}</td>
+    <td>${d.flights.toLocaleString()}</td>
+    <td class="delay-val">${d.dep}</td>
+    <td>${d.weather}</td>
+    <td>${(d.cancel*100).toFixed(1)}%</td>
+  </tr>`;
+});
+
+// ─── KPI 4 CHARTS ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('kpi4Bar'), {
+  type: 'bar',
+  data: {
+    labels: ['Snow','Heavy Rain','Light Rain','Clear'],
+    datasets: [
+      { label: 'Dep Delay', data: [34.59,18.76,12.03,11.26], backgroundColor: '#60a5facc', borderRadius: 4, borderSkipped: false },
+      { label: 'Arr Delay', data: [33.69,14.56,5.76,4.75], backgroundColor: '#818cf8cc', borderRadius: 4, borderSkipped: false }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#94a3b8', boxWidth: 12 } } },
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: '#1e2d45' }, ticks: { callback: v => v + ' min' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('kpi4Donut'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Clear (259K)','Heavy Rain (101K)','Light Rain (103K)','Snow (65K)'],
+    datasets: [{
+      data: [259143,100980,102753,64537],
+      backgroundColor: ['#fbbf24cc','#818cf8cc','#34d399cc','#60a5facc'],
+      borderWidth: 0, hoverOffset: 8
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { position: 'bottom', labels: { color: '#94a3b8', boxWidth: 12, padding: 12 } }
+    },
+    cutout: '60%'
+  }
+});
+
+// ─── KPI 5 CHARTS ────────────────────────────────────────────────────────────
+new Chart(document.getElementById('kpi5Best'), {
+  type: 'bar',
+  data: {
+    labels: kpi5Data.map(d => d.route),
+    datasets: [{
+      label: 'Avg Dep Delay (min)',
+      data: kpi5Data.map(d => d.dep),
+      backgroundColor: '#10b981cc',
+      borderRadius: 4, borderSkipped: false
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#1e2d45' }, ticks: { callback: v => v + ' min' } },
+      y: { grid: { display: false }, ticks: { font: { size: 10 } } }
+    }
+  }
+});
+
+new Chart(document.getElementById('kpi5Scatter'), {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: 'Routes',
+      data: kpi5Data.map(d => ({ x: d.arr, y: d.dep, label: d.route })),
+      backgroundColor: '#10b981aa',
+      pointRadius: 7, pointHoverRadius: 9
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => `${ctx.raw.label}: dep ${ctx.raw.y} / arr ${ctx.raw.x}` } }
+    },
+    scales: {
+      x: { grid: { color: '#1e2d45' }, title: { display: true, text: 'Arr Delay (min)', color: '#64748b' } },
+      y: { grid: { color: '#1e2d45' }, title: { display: true, text: 'Dep Delay (min)', color: '#64748b' } }
+    }
+  }
+});
+
+const t5 = document.getElementById('kpi5Table');
+kpi5Data.forEach((d,i) => {
+  t5.innerHTML += `<tr>
+    <td class="rank">${i+1}</td>
+    <td class="airline-name">${d.route}</td>
+    <td>${d.flights}</td>
+    <td class="delay-val good">${d.dep}</td>
+    <td class="delay-val good">${d.arr}</td>
+    <td>${d.weather}</td>
+  </tr>`;
+});
+
+// ─── NAV ─────────────────────────────────────────────────────────────────────
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+</script>
+</body>
+</html>
